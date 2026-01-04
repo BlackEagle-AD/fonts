@@ -1,0 +1,75 @@
+#shows a word in every font on google site. 
+
+import os
+import requests
+from PIL import Image, ImageDraw, ImageFont
+
+# =========================
+# CONFIGURATION
+# =========================
+API_KEY = "get your own"  # Get from https://developers.google.com/fonts/docs/developer_api
+WORD = "Charming.TAXI"  # Word to display
+OUTPUT_DIR = "google_fonts_output"
+FONT_SIZE = 64
+
+# =========================
+# HELPER FUNCTIONS
+# =========================
+def get_google_fonts_list(api_key):
+    """Fetch the list of fonts from Google Fonts API."""
+    url = f"https://www.googleapis.com/webfonts/v1/webfonts?key={api_key}&sort=alpha"
+    response = requests.get(url)
+    response.raise_for_status()
+    fonts_data = response.json()
+    return fonts_data.get("items", [])
+
+def download_font(font_url, font_name):
+    """Download a font file from the given URL."""
+    response = requests.get(font_url)
+    response.raise_for_status()
+    font_path = os.path.join(OUTPUT_DIR, f"{font_name}.ttf")
+    with open(font_path, "wb") as f:
+        f.write(response.content)
+    return font_path
+
+def render_word_in_font(word, font_path, output_path):
+    """Render the given word in the specified font."""
+    try:
+        font = ImageFont.truetype(font_path, FONT_SIZE)
+    except Exception as e:
+        print(f"Skipping {font_path}: {e}")
+        return
+
+    # Create image
+    img = Image.new("RGB", (800, 150), color="white")
+    draw = ImageDraw.Draw(img)
+    draw.text((20, 40), word, font=font, fill="black")
+    img.save(output_path)
+
+# =========================
+# MAIN SCRIPT
+# =========================
+if __name__ == "__main__":
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+    print("Fetching font list from Google Fonts...")
+    fonts = get_google_fonts_list(API_KEY)
+
+    print(f"Found {len(fonts)} fonts. Downloading and rendering...")
+    for font in fonts:
+        font_name = font["family"].replace(" ", "_")
+        try:
+            # Get the regular style TTF URL
+            font_url = font["files"].get("regular")
+            if not font_url:
+                continue
+
+            font_path = download_font(font_url, font_name)
+            output_path = os.path.join(OUTPUT_DIR, f"{font_name}.png")
+            render_word_in_font(WORD, font_path, output_path)
+
+            print(f"Rendered: {font_name}")
+        except Exception as e:
+            print(f"Error with {font_name}: {e}")
+
+    print(f"Done! Images saved in '{OUTPUT_DIR}'")
